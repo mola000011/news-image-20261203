@@ -3,13 +3,21 @@
 
 A numbers-first ledger of Thursday 3 December 2026: one hero number, a band
 of four big numbers, six dated story cards, three briefs, and a DATE CHECK
-strip that dates every story. All shapes are filled rectangles; no strokes.
-Data lives in headlines.json; sources in SOURCES.md.
+strip that dates every story. Data lives in headlines.json; sources in
+SOURCES.md.
+
+Legibility pass: the smallest text (card tags, band sub-lines, briefs and
+the footer) was raised several points and line spacing / panel padding
+increased, so body text stays readable when the 1024px image is viewed at
+~300px. All shapes are filled rectangles; no strokes. Standard library
+plus Pillow for drawing only.
+
+This script is the renderer of record: main.py no longer draws anything,
+it only copies the entry.png produced here into the output directory.
 """
 import hashlib
 import json
 import os
-import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -26,6 +34,7 @@ CARD = (255, 253, 248)
 INK = (20, 20, 20)
 RED = (163, 22, 33)
 GREY = (107, 101, 88)
+BODYGREY = (84, 79, 69)  # darker tone for the smallest text blocks
 DIVIDER = (216, 210, 196)
 
 FONT_DIR = "/usr/share/fonts/truetype/dejavu"
@@ -76,7 +85,7 @@ def draw_wrapped(draw, lines, x, y, font, fill, leading):
     return y
 
 
-def fit_size(draw, text, path, start, max_w, floor=28):
+def fit_size(draw, text, path, start, max_w, floor=26):
     """Largest font size (<= start) at which text fits max_w on one line."""
     size = start
     while size > floor:
@@ -87,7 +96,8 @@ def fit_size(draw, text, path, start, max_w, floor=28):
     raise SystemExit("OVERFLOW %r never fits %dpx" % (text, max_w))
 
 
-def main():
+def render():
+    """Draw entry.png from headlines.json and return its raw bytes."""
     with open(DATA, encoding="utf-8") as fh:
         d = json.load(fh)
 
@@ -95,23 +105,23 @@ def main():
     dr = ImageDraw.Draw(img)
 
     # --- fonts first: every font/size logged before the first draw call ---
-    f_title = load_font(SERIF_B, 58)
-    f_date = load_font(SANS_B, 24)
-    f_sub = load_font(SERIF_I if os.path.exists(SERIF_I) else SERIF, 19)
-    f_hero_num = load_font(SANS_B, 128)
-    f_hero_cap = load_font(SANS_B, 15)
+    f_title = load_font(SERIF_B, 54)
+    f_date = load_font(SANS_B, 23)
+    f_sub = load_font(SERIF_I if os.path.exists(SERIF_I) else SERIF, 20)
+    f_hero_num = load_font(SANS_B, 108)
+    f_hero_cap = load_font(SANS_B, 18)
     f_head = load_font(SERIF_B, 34)
-    f_detail = load_font(SERIF, 19)
-    f_tag = load_font(SANS_B, 13)
-    f_band_num = load_font(SANS_B, 52)
-    f_band_head = load_font(SANS_B, 17)
-    f_band_sub = load_font(SERIF, 14)
-    f_card_tag = load_font(SANS_B, 12)
-    f_card_head = load_font(SERIF_B, 21)
-    f_card_body = load_font(SERIF, 15)
-    f_brief = load_font(SERIF, 16)
-    f_also = load_font(SANS_B, 14)
-    f_foot = load_font(SERIF, 13)
+    f_detail = load_font(SERIF, 20)
+    f_tag = load_font(SANS_B, 15)
+    f_band_num = load_font(SANS_B, 48)
+    f_band_head = load_font(SANS_B, 19)
+    f_band_sub = load_font(SERIF, 16)
+    f_card_tag = load_font(SANS_B, 14)
+    f_card_head = load_font(SERIF_B, 22)
+    f_card_body = load_font(SERIF, 17)
+    f_brief = load_font(SERIF, 18)
+    f_also = load_font(SANS_B, 16)
+    f_foot = load_font(SERIF, 16)
 
     def rule(y, h, color=INK):
         dr.rectangle([MARGIN, y, W - MARGIN, y + h - 1], fill=color)
@@ -122,97 +132,97 @@ def main():
 
     # --- top rule + masthead ---
     dr.rectangle([0, 0, W - 1, 5], fill=RED)
-    y = 26
+    y = 22
     t = d["masthead"]["title"]
     tw = dr.textlength(t, font=f_title)
     dr.text(((W - tw) / 2, y), t, font=f_title, fill=INK)
-    y = 96
+    y = 88
     t = d["masthead"]["dateline"]
     tw = dr.textlength(t, font=f_date)
     dr.text(((W - tw) / 2, y), t, font=f_date, fill=RED)
-    y = 128
+    y = 118
     t = d["masthead"]["sub"]
     tw = dr.textlength(t, font=f_sub)
     dr.text(((W - tw) / 2, y), t, font=f_sub, fill=GREY)
-    rule(158, 2)
+    rule(148, 2)
 
     # --- hero: one giant number, one story ---
     hero = d["hero"]
     num = hero["number"]
     nw = dr.textlength(num, font=f_hero_num)
-    dr.text((MARGIN, 176), num, font=f_hero_num, fill=RED)
+    dr.text((MARGIN, 160), num, font=f_hero_num, fill=RED)
     cap = hero["number_caption"]
-    dr.text((MARGIN, 312), cap, font=f_hero_cap, fill=GREY)
-    hx = MARGIN + int(nw) + 28
+    dr.text((MARGIN, 276), cap, font=f_hero_cap, fill=GREY)
+    hx = MARGIN + int(nw) + 26
     tag = "%s · %s" % (hero["region"], hero["event_date"])
     tw = dr.textlength(tag, font=f_tag)
-    dr.text((W - MARGIN - tw, 186), tag, font=f_tag, fill=GREY)
+    dr.text((W - MARGIN - tw, 168), tag, font=f_tag, fill=GREY)
     head_lines = wrap(dr, hero["headline"], f_head, W - MARGIN - hx)
     if len(head_lines) > 2:
         raise SystemExit("OVERFLOW hero headline: %d lines" % len(head_lines))
-    y = draw_wrapped(dr, head_lines, hx, 184, f_head, INK, 40)
+    y = draw_wrapped(dr, head_lines, hx, 164, f_head, INK, 40)
     det_lines = wrap(dr, hero["detail"], f_detail, W - MARGIN - hx)
     if len(det_lines) > 2:
         raise SystemExit("OVERFLOW hero detail: %d lines" % len(det_lines))
-    draw_wrapped(dr, det_lines, hx, y + 8, f_detail, INK, 25)
-    check_y(330, "hero")
-    rule(336, 2)
+    draw_wrapped(dr, det_lines, hx, y + 8, f_detail, INK, 26)
+    check_y(300, "hero")
+    rule(308, 2)
 
     # --- number band: four big numbers ---
-    band_y = 348
+    band_y = 318
     tile_w = CW // 4
     for i, item in enumerate(d["numbers"]):
         x = MARGIN + i * tile_w
         if i:
-            dr.rectangle([x - 1, band_y + 4, x, band_y + 168], fill=DIVIDER)
-        tx = x + 14
-        twd = tile_w - 28
+            dr.rectangle([x - 1, band_y + 4, x, band_y + 176], fill=DIVIDER)
+        tx = x + 16
+        twd = tile_w - 32
         tag = "%s · %s" % (item["region"], item["event_date"])
         dr.text((tx, band_y + 8), tag, font=f_card_tag, fill=GREY)
-        num_f, _ = fit_size(dr, item["number"], SANS_B, 52, twd)
-        dr.text((tx, band_y + 30), item["number"], font=num_f, fill=RED)
+        num_f, _ = fit_size(dr, item["number"], SANS_B, 48, twd)
+        dr.text((tx, band_y + 28), item["number"], font=num_f, fill=RED)
         hl = wrap(dr, item["headline"], f_band_head, twd)
         if len(hl) > 2:
             raise SystemExit("OVERFLOW band headline %r: %d lines"
                              % (item["headline"], len(hl)))
-        yy = draw_wrapped(dr, hl, tx, band_y + 92, f_band_head, INK, 21)
+        yy = draw_wrapped(dr, hl, tx, band_y + 88, f_band_head, INK, 23)
         sub = wrap(dr, item["detail"], f_band_sub, twd)
         if len(sub) > 2:
             raise SystemExit("OVERFLOW band detail %r: %d lines"
                              % (item["headline"], len(sub)))
-        draw_wrapped(dr, sub, tx, yy + 4, f_band_sub, GREY, 17)
-    check_y(band_y + 172, "band")
-    rule(532, 2)
+        draw_wrapped(dr, sub, tx, yy + 4, f_band_sub, BODYGREY, 20)
+    check_y(band_y + 184, "band")
+    rule(510, 2)
 
     # --- story grid: 3 x 2 cards ---
-    grid_y = 544
+    grid_y = 520
     card_w = 306
-    card_h = 150
-    gap_x, gap_y = 17, 16
+    card_h = 158
+    gap_x, gap_y = 17, 12
     for i, item in enumerate(d["grid"]):
         row, col = divmod(i, 3)
         x = MARGIN + col * (card_w + gap_x)
         y = grid_y + row * (card_h + gap_y)
         dr.rectangle([x, y, x + card_w - 1, y + card_h - 1], fill=CARD)
         dr.rectangle([x, y, x + card_w - 1, y + 2], fill=INK)
-        tx = x + 14
-        twd = card_w - 28
+        tx = x + 16
+        twd = card_w - 32
         tag = "%s · %s" % (item["region"], item["event_date"])
-        dr.text((tx, y + 12), tag, font=f_card_tag, fill=GREY)
+        dr.text((tx, y + 13), tag, font=f_card_tag, fill=GREY)
         hl = wrap(dr, item["headline"], f_card_head, twd)
         if len(hl) > 2:
             raise SystemExit("OVERFLOW card headline %r: %d lines"
                              % (item["headline"], len(hl)))
-        yy = draw_wrapped(dr, hl, tx, y + 34, f_card_head, INK, 25)
+        yy = draw_wrapped(dr, hl, tx, y + 36, f_card_head, INK, 26)
         body = wrap(dr, item["detail"], f_card_body, twd)
         if len(body) > 3:
             raise SystemExit("OVERFLOW card detail %r: %d lines"
                              % (item["headline"], len(body)))
-        draw_wrapped(dr, body, tx, yy + 4, f_card_body, INK, 19)
+        draw_wrapped(dr, body, tx, yy + 5, f_card_body, INK, 21)
     check_y(grid_y + 2 * card_h + gap_y, "grid")
 
     # --- briefs ---
-    by = 872
+    by = 860
     dr.text((MARGIN, by), "ALSO", font=f_also, fill=RED)
     yy = by + 22
     for b in d["briefs"]:
@@ -220,26 +230,31 @@ def main():
         if len(lines) > 1:
             raise SystemExit("OVERFLOW brief: %r" % b)
         dr.text((MARGIN, yy), lines[0], font=f_brief, fill=INK)
-        yy += 20
+        yy += 22
     check_y(yy, "briefs")
-    rule(960, 2)
+    rule(954, 2)
 
     # --- footer: DATE CHECK + sources ---
-    fy = 970
+    fy = 964
     dc = wrap(dr, d["datecheck"], f_foot, CW)
     if len(dc) > 2:
         raise SystemExit("OVERFLOW datecheck: %d lines" % len(dc))
-    fy = draw_wrapped(dr, dc, MARGIN, fy, f_foot, GREY, 16)
+    fy = draw_wrapped(dr, dc, MARGIN, fy, f_foot, BODYGREY, 18)
     src = wrap(dr, d["sources"], f_foot, CW)
     if len(src) > 1:
         raise SystemExit("OVERFLOW sources: %d lines" % len(src))
-    fy = draw_wrapped(dr, src, MARGIN, fy + 2, f_foot, GREY, 16)
+    fy = draw_wrapped(dr, src, MARGIN, fy + 2, f_foot, BODYGREY, 18)
     check_y(fy, "footer")
 
     img.save(OUT, format="PNG")
-    raw = open(OUT, "rb").read()
+    with open(OUT, "rb") as fh:
+        return fh.read()
+
+
+def main():
+    data = render()
     print("entry.png bytes=%d sha256=%s dims=%dx%d"
-          % (len(raw), hashlib.sha256(raw).hexdigest(), W, H))
+          % (len(data), hashlib.sha256(data).hexdigest(), W, H))
 
 
 if __name__ == "__main__":
